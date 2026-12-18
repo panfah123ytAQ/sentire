@@ -9,9 +9,9 @@
 <meta property="og:locale" content="th_TH">
 <meta property="og:title" content="พรรค Sentire เบอร์ 1">
 <meta property="og:description" content="อ่านนโยบาย 5 ด้าน และถามเรื่องนโยบายได้ที่นี่">
-<!-- รูปตัวอย่างตอนแชร์ลิงก์: อัปโหลด og-image.jpg ไว้โฟลเดอร์เดียวกับหน้านี้
-     หลัง deploy ให้เปลี่ยน content เป็นลิงก์เต็ม เช่น https://ชื่อเว็บ/og-image.jpg (LINE/Facebook ต้องใช้ลิงก์เต็ม) -->
-<meta property="og:image" content="og-image.jpg">
+<!-- รูปตัวอย่างตอนแชร์ลิงก์: og-image.jpg ต้องอยู่ใน repo เดียวกับหน้านี้ (LINE/Facebook ต้องใช้ลิงก์เต็ม) -->
+<meta property="og:url" content="https://panfah123ytaq.github.io/sentire/">
+<meta property="og:image" content="https://panfah123ytaq.github.io/sentire/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,8 +23,8 @@
 <link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Taviraj:wght@300;400;500;600&family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script>
   /* เปิดโหมดแอนิเมชันเมื่อ JavaScript ทำงาน — ถ้า JS เสีย เนื้อหาทั้งหมดจะยังแสดงตามปกติ */
-  document.documentElement.classList.add("js");
-  setTimeout(function () { document.documentElement.classList.add("is-ready"); }, 6000);
+  document.documentElement.classList.add("js", "intro-lock"); /* ล็อกการเลื่อนหน้าไว้ระหว่างหน้าโหลด */
+  setTimeout(function () { var r = document.documentElement; r.classList.add("is-ready"); r.classList.remove("intro-lock"); }, 6000);
 </script>
 <style>
 /* ==========================================================================
@@ -85,6 +85,9 @@ body {
   overflow-x: hidden; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 body.no-scroll { overflow: hidden; }
+/* ระหว่างหน้าโหลด: เลื่อนหน้าไม่ได้ (เมาส์ คีย์บอร์ด และนิ้วบนมือถือ) — ปลดล็อกเมื่อม่านเริ่มเปิด */
+html.intro-lock { overflow: hidden; scrollbar-gutter: stable; }
+html.intro-lock body { overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body::after { /* film grain */
   content: ""; position: fixed; inset: 0; z-index: 9000; pointer-events: none;
   background-image: var(--noise); opacity: 0.05;
@@ -183,6 +186,7 @@ input, textarea { font: inherit; }
 .loader { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; animation: loaderFailsafe 0.01s linear 6s forwards; }
 @keyframes loaderFailsafe { to { visibility: hidden; opacity: 0; } }
 .loader.gone { display: none; }
+html.intro-lock .loader { touch-action: none; overscroll-behavior: none; }
 .loader { background: radial-gradient(70% 60% at 50% 45%, #2a0c12 0%, #0c0608 75%); transition: background-color 0s; }
 .loader.done { background: transparent; }
 .loader-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); }
@@ -2130,6 +2134,12 @@ const GALLERY = [];
      - ยกเว้นเปิดเว็บนี้ใน Claude artifact: ข่าวอ่านจากที่เก็บข้อมูลของ artifact และแชทใช้ AI ของ Claude ได้ */
 const BACKEND_URL = "";
 
+/* ---------- แชท AI (Gemini ผ่าน Cloudflare Worker) ----------
+   ใส่ลิงก์ Worker ตรงนี้ เช่น "https://sentire-chat.ชื่อของคุณ.workers.dev"
+   ใช้กับแชทอย่างเดียว ข่าวและส่วนอื่นยังทำงานเหมือนเดิม · API key อยู่ใน Worker เท่านั้น ห้ามใส่ในไฟล์นี้
+   ถ้า AI ล่มหรือถามถี่เกิน แชทจะตอบจากรายการนโยบายบนเว็บแทนอัตโนมัติ */
+const AI_CHAT_URL = "https://sentire-chat.panfah-gtr50.workers.dev";
+
 /* โหมดทดลองสำหรับ Claude artifact เท่านั้น — ⚠ ไม่ปลอดภัย ห้ามใช้จริง
    การตรวจรหัสผ่านในเบราว์เซอร์ไม่ใช่การยืนยันตัวตนจริง และที่เก็บข้อมูลแบบ shared ของ artifact ใครก็เขียนได้
    ค่าว่าง = ปิด (ค่าเริ่มต้น) · ถ้าจะทดลอง: เปิด Console แล้วพิมพ์ await sha256Hex("รหัสทดลอง") นำค่าที่ได้มาใส่ */
@@ -3033,7 +3043,7 @@ async function api(path, opts) {
   if (opts.auth && adminToken) headers["Authorization"] = "Bearer " + adminToken;
   let res, data = null;
   try {
-    res = await fetch(BACKEND_URL.replace(/\/+$/, "") + path, {
+    res = await fetch((opts.base || BACKEND_URL).replace(/\/+$/, "") + path, {
       method: opts.method || "GET",
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -3731,7 +3741,7 @@ function autosizeChatInput() {
 
 /* แชทใช้ AI ผ่านเซิร์ฟเวอร์ (backend) หรือผ่าน Claude artifact ถ้าไม่มีทั้งสองอย่าง จะตอบจากรายการนโยบายโดยตรง */
 function chatMode() {
-  if (BACKEND_URL) return "backend";
+  if (BACKEND_URL || AI_CHAT_URL) return "backend";
   return dataMode() === "artifact" ? "artifact" : "local";
 }
 
@@ -3767,7 +3777,9 @@ function chatSystemPrompt() {
 
 async function askAI(messages, signal) {
   if (chatMode() === "backend") {
-    const d = await api("/api/chat", { method: "POST", body: { messages }, signal, timeout: 45000 });
+    const d = AI_CHAT_URL
+      ? await api("", { base: AI_CHAT_URL, method: "POST", body: { messages }, signal, timeout: 30000 })
+      : await api("/api/chat", { method: "POST", body: { messages }, signal, timeout: 45000 });
     if (!d.reply) throw new ApiError("ai_empty", "AI ไม่ได้ส่งคำตอบกลับมา");
     return String(d.reply);
   }
@@ -4024,11 +4036,12 @@ function runLoader() {
     if (finished) return;
     finished = true;
     root.classList.add("is-ready");
+    root.classList.remove("intro-lock");
     loader.classList.add("done");
     if (!REDUCED) setTimeout(() => $("#party-name").classList.add("settled"), 3600);
     setTimeout(() => loader.classList.add("gone"), 1800);
   };
-  if (REDUCED) { loader.classList.add("gone"); root.classList.add("is-ready"); return; }
+  if (REDUCED) { loader.classList.add("gone"); root.classList.add("is-ready"); root.classList.remove("intro-lock"); return; }
 
   $("#loader-seal").src = $("#hero-seal").src;
   const pct = $("#loader-pct"), bar = $("#loader-bar"), sign = $("#loader-sign"), text = $("#loader-text");
